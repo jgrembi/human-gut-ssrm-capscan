@@ -219,6 +219,14 @@ ncbi_blast_w_sdup <- single_closest_refs_blast %>%
     n > 1    ~ "sdup of more than one"
   ))
 
+# going back to the multi_ref df, I want to see how many in the df of 333 are sdups
+sdup_multi_ref <- multi_ref %>%
+  left_join((ncbi_blast_w_sdup %>% 
+               select(`Hit ID`, `Distance to reference leaf`, sdup_identity)),
+             by = c("hit_id" = "Hit ID"))
+## all 333 hits hitting multiple clusters are sdups
+  
+
 capscan_blast_w_sdup <- capsule_single_closest_refs_blast %>%
   left_join(sdups_capscan, by = c("Hit ID" = "sdups")) %>%
   mutate(sdup_identity = case_when(
@@ -243,5 +251,6 @@ blast_results_final <- bind_rows(ncbi_blast_w_sdup %>% mutate(source = "NCBI"),
 ```{r}
 write_xlsx(blast_results_final,
   paste0(suppTableDir, "blast_against_ref_leaves.xlsx"))
+# sdup_identity column name was changed after export
 ```
 
