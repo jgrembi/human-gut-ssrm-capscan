@@ -231,7 +231,8 @@ capscan_blast_w_sdup <- capsule_single_closest_refs_blast %>%
 blast_results_final <- bind_rows(ncbi_blast_w_sdup %>% mutate(source = "NCBI"), 
                                  capscan_blast_w_sdup %>% mutate(source = "CapScan")) %>%
   mutate(source = factor(source, levels = c("NCBI", "CapScan"))) %>%
-  arrange(source, desc(`Percent a.a. identity`), desc(`Query coverage`))
+  arrange(source, desc(`Percent a.a. identity`), desc(`Query coverage`)) %>%
+  rename(cohort = source)
 
 # get percentage over 90% across both datasets
 (nrow(blast_results_final %>% filter(`Percent a.a. identity` >= 90))/
