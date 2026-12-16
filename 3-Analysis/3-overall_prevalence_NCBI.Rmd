@@ -26,6 +26,12 @@ hits_final_ages <- readRDS(paste0(dataDir, "/hits_final_ages_no_MA.rds")) %>%
 ## 4093 is the number of "putative dsrAB hits" -> filtered for no closest reference, distance >2.5 but still contains dups (sdups and edups for the sequence itself)
 ```
 
+# find out number of hits that are from the same contig 
+```{r}
+
+```
+
+
 # calculate SSRM sample prevalence
 # grouping by biosample avoids the need to remove the excess query IDs (some samples have multiple)
 ```{r}
@@ -520,15 +526,42 @@ countries <- metadata_final %>%
 ```
 
 
-# unique hits
+# # of genes on contigs, consecutive genes, and unique genes
 ```{r}
 # group the hits by biosample 
 # select one domain and one subunit 
-unique_hits <- hits_final_ages %>%
+more_than_one_gene <- hits_final_ages %>%
   mutate(contig = str_extract(hit_id, "(?<=\\.).*(?=_)")) %>%
+  mutate(gene = str_extract(hit_id, "(?<=_).*(?=\\/)")) %>%
   group_by(contig, biosample_id) %>%
-  summarize(n=n())
-#2033 hits across all of the samples
+  # find number of contigs with more than one gene
+  summarize(n_genes=n_distinct(gene)) %>%
+  filter(n_genes > 1) %>%
+  ungroup() %>%
+  summarize(n_biosamples=n_distinct(biosample_id))
+# 694 positive biosamples with a contig with more than one gene
+
+((more_than_one_gene$n_biosamples)/(n_distinct(hits_final_ages$biosample_id)))
+
+# now to see if they are consecutive genes
+consecutive_genes <- hits_final_ages %>%
+  mutate(contig = str_extract(hit_id, "(?<=\\.).*(?=_)")) %>%
+  mutate(gene = as.integer(str_extract(hit_id, "(?<=_).*(?=\\/)"))) %>%
+  group_by(contig, biosample_id) %>%
+  summarize(
+    n_genes         = n_distinct(gene),
+    genes           = paste(sort(unique(gene)), collapse = ","),
+    has_consecutive = any(diff(sort(unique(gene))) == 1),
+    .groups = "drop"
+  ) %>%
+  filter(has_consecutive == TRUE)
+
+(n_distinct(consecutive_genes$biosample_id))
+# 691 positive biosamples with a contig with consecutive genes
+# fraction of 694 positive biosamples with a contig with multiple genes
+(n_distinct(consecutive_genes$biosample_id)/(more_than_one_gene$n_biosamples))
+
+## 1183 positive biosamples total (n_distinct(hits_final_ages$biosample_id))
 
 # but how many that are not sdups or edups? 
 noDups <- read_csv(paste0(treeInfoDir, "queryDistanceInfo_no_2018_assemblies.csv")) 
