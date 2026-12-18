@@ -26,6 +26,17 @@ hits_final_ages <- readRDS(paste0(dataDir, "/hits_final_ages_no_MA.rds")) %>%
 ## 4093 is the number of "putative dsrAB hits" -> filtered for no closest reference, distance >2.5 but still contains dups (sdups and edups for the sequence itself)
 ```
 
+```{r}
+# number of hits with more than one reference
+how_many_refs <- hits_final_ages %>%
+  mutate(n_refs = str_count(closest_ref, "'[^']*'"))
+
+table(how_many_refs$n_refs)   
+# 2,824 with a single closest reference leaf
+```
+
+
+
 # calculate SSRM sample prevalence
 # grouping by biosample avoids the need to remove the excess query IDs (some samples have multiple)
 ```{r}

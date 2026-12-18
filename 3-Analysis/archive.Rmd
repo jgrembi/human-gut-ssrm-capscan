@@ -3,6 +3,119 @@ title: "archive"
 output: html_document
 ---
 
+# from 8-closest_references.Rmd
+# hits with closest references from different clusters
+```{r}
+# define clusters based on the rds from the clustering 
+clusters <- readRDS(paste0(clusterDir, "/all_clusters.rds"))
+```
+
+# hits with multiple closest references from different clusters
+```{r}
+multi_ref <- hits_final_ages %>%
+  filter(str_count(closest_ref, "'[^']+'") > 1) %>%
+  mutate(hit_id = hit_id,                       # or use your own unique ID column
+         OTU = str_extract_all(closest_ref, "'[^']+'")) %>%
+  unnest(OTU) %>%
+  mutate(OTU = str_remove_all(OTU, "'")) %>%
+  left_join(clusters, by = "OTU") %>%
+  group_by(hit_id) %>%
+  summarize(n_clusters_hit = n_distinct(cluster)) %>%
+  filter(n_clusters_hit > 1)
+
+# now I would like to pull the hits with multiple references to see if they have longer hits from the same sample that would make up for the fact that they might skew the co-occurrences, etc.
+hello <- hits_final_ages %>%
+  filter(hit_id %in% multi_ref$hit_id)
+
+# also double-check that there are none in the noDups df
+multi_ref_noDups <- noDups %>%
+  filter(str_count(closest_ref, "'[^']+'") > 1)
+
+multi_ref_noDups_capsule <- noDups_capsule %>%
+  filter(str_count(closest_ref, "'[^']+'") > 1)
+
+# for both of these, the only instances of multiple reference leaves are d. piger 3 and 4
+```
+
+```{r}
+noDups <- read_csv(paste0(treeInfoDir, "queryDistanceInfo_no_2018_assemblies.csv")) 
+#1481 unique dsrAB sequences
+
+noDups_capsule <- read_csv(paste0(treeInfoDir, "queryDistanceInfo_no_2018_capsule.csv"))
+```
+
+# for the NCBI data, the 1481 unique dsrAB sequences don't have any instances of a hit mapping to leaves from different species-level clusters
+# for the dataset with all threshold hits (including duplicates) the only instances of a hit mapping to leaves from different species-level clusters are short dups
+
+# the fact that there are sdups with different reference leaves shouldn't matter because I believe all of the analyses are sample-level and the longer sequence should predominate
+# need to check the capscan data with dups -> can probably just look at the single subunit selected?
+
+
+# look at the median branch distance for the long, exact sequences
+```{r}
+# NCBI 
+branch_dist <- noDups %>%
+  filter(!closest_ref == "['Moorella_thermoacetica_Y72_copy_2__MooTher5']")
+
+ggplot(branch_dist, aes(x = dist)) +
+  geom_histogram(position = "identity")
+
+# not normally distributed, so get the median and IQR
+branch_dist_summary <- branch_dist %>%
+  summarize(median_dist=median(dist),
+            q_25=quantile(dist, probs=0.25),
+            q_75=quantile(dist, probs=0.75))
+
+# CapScan
+branch_dist_capsule <- noDups_capsule %>%
+  filter(!closest_ref == "['Moorella_thermoacetica_Y72_copy_2__MooTher5']")
+
+ggplot(branch_dist_capsule, aes(x = dist)) +
+  geom_histogram(position = "identity")
+
+# not normally distributed, so get the median and IQR
+branch_dist_summary_capsule <- branch_dist_capsule %>%
+  summarize(median_dist=median(dist),
+            q_25=quantile(dist, probs=0.25),
+            q_75=quantile(dist, probs=0.75))
+```
+
+# getting one instance of each edup for 8-closest_references
+```{r}
+edup_groups <- noDups %>%
+  select(n_edups, edups) %>%
+  mutate(edups = str_remove_all(edups, "[\\[\\]' ]")) %>%
+  mutate(n_queries = str_count(edups, ",") + 1) %>%
+  # use first_edup as a group representative
+  mutate(first_edup = str_extract(edups, "^[^,]+")) %>%
+  separate_rows(edups, sep = ",") %>%
+  # two of the exact duplicates from the hits_final_ages df have the same hit as their edup
+  distinct()
+
+# get one instance of each edup
+edups_to_keep <- hits_final_ages %>%
+  filter(!is.na(distance)) %>%
+  left_join(edup_groups, by = c("hit_id"="edups")) %>%
+  # the nas for first_edup are sdups
+  filter(!is.na(first_edup)) %>%
+  distinct(first_edup, .keep_all = TRUE)
+
+sdups_to_keep_no_dist <- hits_final_ages %>%
+  filter(is.na(distance))
+
+sdups_to_keep_dist <- hits_final_ages %>%
+  filter(!is.na(distance)) %>%
+  left_join(edup_groups, by = c("hit_id"="edups")) %>%
+  # the nas for first_edup are sdups
+  filter(is.na(first_edup))
+
+queries_to_blast <- hits_final_ages %>%
+  filter(hit_id %in% c(edups_to_keep$hit_id, sdups_to_keep_no_dist$hit_id, sdups_to_keep_dist$hit_id))
+```
+
+
+
+
 # if you wanted to see what the Ley sequences are for 2018 seq you need to read in the fragment insertion with the 2018 seqs
 ## what are the Ley3 hits?
 ```{r}
